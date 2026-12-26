@@ -1,0 +1,43 @@
+name: APK
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arxivni ochish
+        run: |
+          z=$(ls CodeMotionStudio*.zip | head -n 1)
+          unzip -o "$z"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Three.js va GSAP
+        working-directory: CodeMotionStudio
+        run: |
+          d=app/src/main/assets/lib
+          mkdir -p $d
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js -o $d/three.min.js
+          curl -fL --retry 3 https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js -o $d/gsap.min.js
+      - name: APK yig'ish
+        working-directory: CodeMotionStudio
+        run: |
+          set -o pipefail
+          gradle assembleDebug --stacktrace 2>&1 | tee ../build.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CodeMotionStudio-apk
+          path: CodeMotionStudio/app/build/outputs/apk/debug/app-debug.apk
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xato-logi
+          path: build.log
+          if-no-files-found: ignore
